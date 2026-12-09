@@ -361,5 +361,18 @@
 ,
     "Delete Selected": "ลบรายการที่เลือก",
     "Remove selected conversations from your message list?": "ลบการสนทนาที่เลือกออกจากรายการข้อความของคุณหรือไม่?",
-    "Select all conversations on this page": "เลือกทุกการสนทนาในหน้านี้"
+    "Select all conversations on this page": "เลือกทุกการสนทนาในหน้านี้",
+    "Network error while uploading image.": "ไม่สามารถเชื่อมต่อเว็บไซต์เพื่ออัปโหลดรูปภาพได้ กรุณารีเฟรชหน้าแล้วลองอีกครั้ง",
+    "Upload failed.": "อัปโหลดรูปภาพไม่สำเร็จ",
+    "Retry upload": "ลองอัปโหลดอีกครั้ง",
+    "Your session has expired. Refresh this page and sign in again before uploading.": "การเข้าสู่ระบบหมดอายุ กรุณารีเฟรชหน้าและเข้าสู่ระบบอีกครั้งก่อนอัปโหลด",
+    "Image upload was blocked. Check your member permissions or contact an administrator.": "การอัปโหลดรูปภาพถูกปฏิเสธ กรุณาตรวจสอบสิทธิ์สมาชิกหรือติดต่อผู้ดูแลระบบ",
+    "The image exceeds the server upload limit. Choose a smaller image or contact an administrator.": "รูปภาพมีขนาดเกินขีดจำกัดการอัปโหลดของเซิร์ฟเวอร์ กรุณาเลือกรูปที่เล็กลงหรือติดต่อผู้ดูแลระบบ",
+    "Too many image uploads. Please wait a minute before trying again.": "อัปโหลดรูปภาพถี่เกินไป กรุณารอประมาณหนึ่งนาทีก่อนลองอีกครั้ง",
+    "The server could not process the upload (HTTP :status). Please try again or contact an administrator.": "เซิร์ฟเวอร์ไม่สามารถอัปโหลดรูปภาพได้ (HTTP :status) กรุณาลองอีกครั้งหรือติดต่อผู้ดูแลระบบ",
+    "Image upload timed out. Check your connection and try again.": "หมดเวลารอการอัปโหลดรูปภาพ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "The website returned an invalid upload response. Refresh this page and try again.": "เว็บไซต์ส่งผลการอัปโหลดที่ไม่ถูกต้อง กรุณารีเฟรชหน้าแล้วลองอีกครั้ง",
+    "Please wait for image uploads to finish before posting.": "กรุณารอให้อัปโหลดรูปภาพเสร็จก่อนโพสต์",
+    "Original image kept to preserve metadata.": "ใช้ไฟล์รูปภาพต้นฉบับเพื่อเก็บรักษาข้อมูล EXIF",
+    "Images are uploaded as original files to preserve EXIF metadata.": "อัปโหลดไฟล์รูปภาพต้นฉบับเพื่อเก็บรักษาข้อมูล EXIF"
 }

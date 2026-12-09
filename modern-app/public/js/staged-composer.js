@@ -228,6 +228,25 @@ document.addEventListener('DOMContentLoaded', () => {
         return fallbackText.uploadFailed ?? 'Upload failed.';
     };
 
+    const sameOriginPath = (value) => {
+        if (typeof value !== 'string' || value.trim() === '') {
+            return '';
+        }
+
+        try {
+            const target = new URL(value, window.location.href);
+            if (!['http:', 'https:'].includes(target.protocol)) {
+                return '';
+            }
+
+            // Old/cached pages may contain an HTTP or internal Docker origin.
+            // Files and CSRF tokens must only be sent to the current website.
+            return target.pathname + target.search;
+        } catch {
+            return '';
+        }
+    };
+
     document.querySelectorAll('[data-staged-uploader]').forEach((uploader) => {
         const form = uploader.closest('form');
         const input = uploader.querySelector('[data-staged-input]');
@@ -236,8 +255,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const list = uploader.querySelector('[data-staged-list]');
         const summary = uploader.querySelector('[data-staged-summary]');
         const hiddenInputs = uploader.querySelector('[data-staged-hidden-inputs]');
-        const uploadUrl = uploader.dataset.stagedUploadUrl ?? '';
-        const removeUrlBase = uploader.dataset.stagedRemoveUrlBase ?? '';
+        const uploadUrl = sameOriginPath(uploader.dataset.stagedUploadUrl);
+        const removeUrlBase = sameOriginPath(uploader.dataset.stagedRemoveUrlBase);
         const hiddenInputName = uploader.dataset.stagedHiddenInputName ?? 'staged_uploads[]';
         const maxFiles = Number.parseInt(uploader.dataset.stagedMaxFiles ?? '12', 10) || 12;
         const maxWidth = Number.parseInt(uploader.dataset.stagedMaxWidth ?? '1920', 10) || 1920;
@@ -255,8 +274,16 @@ document.addEventListener('DOMContentLoaded', () => {
             waitingUpload: uploader.dataset.textWaitingUpload ?? 'Waiting to upload...',
             cancel: uploader.dataset.textCancel ?? 'Cancel',
             remove: uploader.dataset.textRemove ?? 'Remove',
+            retry: uploader.dataset.textRetry ?? 'Retry upload',
             networkError: uploader.dataset.textNetworkError ?? 'Network error while uploading image.',
             uploadFailed: uploader.dataset.textUploadFailed ?? 'Upload failed.',
+            sessionExpired: uploader.dataset.textSessionExpired ?? 'Your session has expired. Refresh this page and sign in again before uploading.',
+            uploadBlocked: uploader.dataset.textUploadBlocked ?? 'Image upload was blocked. Check your member permissions or contact an administrator.',
+            uploadTooLarge: uploader.dataset.textUploadTooLarge ?? 'The image exceeds the server upload limit. Choose a smaller image or contact an administrator.',
+            uploadRateLimited: uploader.dataset.textUploadRateLimited ?? 'Too many image uploads. Please wait a minute before trying again.',
+            uploadServerError: uploader.dataset.textUploadServerError ?? 'The server could not process the upload (HTTP __STATUS__). Please try again or contact an administrator.',
+            uploadTimeout: uploader.dataset.textUploadTimeout ?? 'Image upload timed out. Check your connection and try again.',
+            invalidResponse: uploader.dataset.textInvalidResponse ?? 'The website returned an invalid upload response. Refresh this page and try again.',
             pleaseWait: uploader.dataset.textPleaseWait ?? 'Please wait for image uploads to finish before posting.',
             gifOriginal: uploader.dataset.textGifOriginal ?? 'GIF kept original to avoid breaking animation.',
             browserResizeUnavailable: uploader.dataset.textBrowserResizeUnavailable ?? 'Browser resize unavailable, original kept.',
@@ -389,6 +416,23 @@ document.addEventListener('DOMContentLoaded', () => {
                     actions.append(progress);
                 }
 
+                if (item.status === 'error') {
+                    const retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.className = 'legacy-uploader__remove';
+                    retry.textContent = text.retry;
+                    retry.addEventListener('click', () => {
+                        if (item.removed || item.status !== 'error') {
+                            return;
+                        }
+                        item.status = 'queued';
+                        item.error = null;
+                        render();
+                        queueUpload(item);
+                    });
+                    actions.append(retry);
+                }
+
                 const remove = document.createElement('button');
                 remove.type = 'button';
                 remove.className = 'legacy-uploader__remove';
@@ -410,7 +454,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 item.xhr.abort();
             }
 
-            if (item.token) {
+            if (item.token && removeUrlBase !== '') {
                 try {
                     await fetch(`${removeUrlBase}/${encodeURIComponent(item.token)}`, {
                         method: 'DELETE',
@@ -443,6 +487,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             xhr.open('POST', uploadUrl);
             xhr.responseType = 'json';
+            xhr.timeout = 120000;
             xhr.setRequestHeader('Accept', 'application/json');
 
             if (csrfToken !== '') {
@@ -474,7 +519,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 })();
 
-                if (xhr.status >= 200 && xhr.status < 300 && payload) {
+                if (xhr.status >= 200 && xhr.status < 300 && typeof payload?.token === 'string' && payload.token !== '') {
                     item.status = 'uploaded';
                     item.progress = 100;
                     item.token = payload.token;
@@ -486,7 +531,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 item.status = 'error';
-                item.error = extractErrorMessage(payload, text);
+                const fallback = [401, 419].includes(xhr.status) ? text.sessionExpired
+                    : xhr.status === 403 ? text.uploadBlocked
+                        : xhr.status === 413 ? text.uploadTooLarge
+                            : xhr.status === 429 ? text.uploadRateLimited
+                                : xhr.status >= 500 ? translate(text.uploadServerError, { '__STATUS__': xhr.status })
+                                    : xhr.status >= 200 && xhr.status < 300 ? text.invalidResponse
+                                        : `${text.uploadFailed} (HTTP ${xhr.status})`;
+                item.error = xhr.status === 422 ? extractErrorMessage(payload, text) : fallback;
                 render();
                 reject(new Error(item.error));
             });
@@ -499,6 +551,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 reject(new Error(item.error));
             });
 
+            xhr.addEventListener('timeout', () => {
+                item.xhr = null;
+                item.status = 'error';
+                item.error = text.uploadTimeout;
+                render();
+                reject(new Error(item.error));
+            });
+
             xhr.addEventListener('abort', () => {
                 item.xhr = null;
                 resolve();
@@ -506,6 +566,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const formData = new FormData();
             formData.append('image', item.file, item.file.name);
+            if (csrfToken !== '') {
+                formData.append('_token', csrfToken);
+            }
             xhr.send(formData);
         });
 
@@ -533,7 +596,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     await uploadPreparedItem(item);
                 })
                 .catch(() => {
-                    // Item state is already updated.
+                    if (!item.removed && item.status !== 'error') {
+                        item.xhr = null;
+                        item.status = 'error';
+                        item.error = text.uploadFailed;
+                        render();
+                    }
                 });
         };
 
